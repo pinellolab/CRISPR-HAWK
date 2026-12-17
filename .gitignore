@@ -174,4 +174,13 @@ src/crisprhawk/scores/elevation/CRISPR
 src/crisprhawk/scores/plm_crispr/models
 src/crisprhawk/scores/sgdesigner/models
 src/crisprhawk/scores/crispron/data
+
+# RNAfold secondary-structure plots. Pure byproduct: nothing reads them, each
+# holds only the last sequence folded, and both are rewritten on every scoring
+# run. sgDesigner never passes --noPS; CRISPRon does, but
+# CRISPRspec_CRISPRoff_pipeline.py:81 passes it through Popen(shell=True) with a
+# list, so the flag never reaches RNAfold.
+src/crisprhawk/scores/crispron/temp_grna_id_ss.ps
+src/crisprhawk/scores/sgdesigner/rna.ps
+
 crisprhawk-data
