@@ -165,6 +165,17 @@ CONFIGS: Tuple[Config, ...] = (
         "gate, and it is the only configuration that reaches DeepCpf1",
     ),
     Config(
+        "xcas9_ngn_20",
+        "NGN",
+        20,
+        False,
+        "xCas9, the only configuration that is not SpCas9 or Cas12a. NGG and NRG "
+        "are both in SPCAS9PAM (pam.py:35), so every other Cas9 configuration "
+        "resolves to cas_system 3 and PLM-CRISPR only ever loads SpCas9.esm.pt; "
+        "this one resolves to 4 and loads xCas9.esm.pt (_CAS_CONFIG). NGN also "
+        "resolves to 16 concrete PAMs, more than any other configuration here",
+    ),
+    Config(
         "cas9_nrg_20",
         "NRG",
         20,
