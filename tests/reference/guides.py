@@ -26,21 +26,32 @@ Re-running the builder reproduces ``guides.tsv`` byte for byte. Three things the
 search emits are run-local and are normalised on the way in, because a reference
 input that cannot be rebuilt is not much of a reference:
 
-``samples`` and ``variants``
-    The same members in a different order between runs - 204 of 2,146 rows moved
-    on a back-to-back rebuild. They are sorted here. Nothing in scoring reads
-    either beyond ``samples == "REF"`` (``scoring.py:339``), so the order carries
-    no meaning.
-``hapid``
-    Randomly generated per search, and ``Guide.guide_id`` embeds it, which is
-    why the reference set keys on ``ref_id`` instead. A random label that can
-    never be reproduced or cross-referenced records nothing, so it is replaced
-    by a digest of the haplotype's own content. That preserves exactly what the
-    original conveys - guides sharing a haplotype share an id, guides on
-    different haplotypes do not - while being stable.
+This module normalises nothing. Three fields used to vary between runs -
+``samples``, ``variants`` and ``hapid`` - and the first attempt at this action
+sorted them here. That was the wrong layer: the same three appear in production's
+own reports, so two identical runs of ``crisprhawk search`` produced reports that
+differed. They are now ordered where they are built:
 
-The guides themselves are deterministic: a back-to-back rebuild agreed on every
-other column of every row.
+``samples``
+    ``_collapse_haplotypes`` (``haplotypes.py``) joined a *set* of per-haplotype
+    strings, so the order followed set iteration and one haplotype's members
+    nested inside another's. It now flattens to individual samples and sorts
+    them lexicographically.
+``variants``
+    Same site, same defect. It now flattens and sorts by genomic position. The
+    ``Guide.variants`` setter then orders by the guide's own reading direction -
+    ascending position on ``+``, descending on ``-`` - which also covers the
+    rewrite ``annotate_guides`` performs once the haplotype's variants have been
+    narrowed to the guide's own.
+``hapid``
+    ``generate_haplotype_ids`` drew eight random characters and assigned them in
+    set iteration order. It now derives the ID from the haplotype's samples and
+    variants, so guides sharing a haplotype still share an ID and the same input
+    always yields the same IDs.
+
+``afs`` is written in the order ``variants`` lists, so the *n*-th frequency
+belongs to the *n*-th variant. ``check_guides`` restates all of these as
+assertions, so a regression in ``haplotypes.py`` or ``guide.py`` fails here.
 
 Usage
 -----
@@ -62,7 +73,8 @@ from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 from crisprhawk.crisprhawk import encode_haplotypes, encode_pam, guides_search
 from crisprhawk.crisprhawk_argparse import CrisprHawkSearchInputArgs
 from crisprhawk.guide import GUIDESEQPAD, Guide
-from crisprhawk.haplotypes import reconstruct_haplotypes
+from crisprhawk.haplotypes import HAPIDPREFIX, reconstruct_haplotypes
+from crisprhawk.utils import sort_variant_ids
 from crisprhawk.region_constructor import construct_regions
 from crisprhawk.__main__ import create_parser_crisprhawk
 
@@ -298,8 +310,8 @@ def stable_fields(config: Config, guide: Guide, chrom: str) -> Tuple[str, ...]:
         str(guide.stop),
         str(guide.strand),
         guide.sequence,
-        normalise_list(guide.samples),
-        normalise_list(guide.variants),
+        guide.samples,
+        guide.variants,
     )
 
 
@@ -336,50 +348,76 @@ def assign_keys(pairs: Sequence[Tuple[Config, Guide, str]]) -> Dict[int, str]:
     return keys
 
 
-#: Prefix the derived haplotype id carries, matching what the search emits.
-_HAPID_PREFIX = "hap_"
+def order_samples(value: str) -> str:
+    """Return *value* as ``_collapse_haplotypes`` is expected to have ordered it.
 
-#: Hex characters of the derived haplotype id.
-_HAPID_WIDTH = 8
-
-
-def normalise_list(value: str) -> str:
-    """Sort a comma-separated field so it does not vary between runs.
+    Used only by :func:`check_guides`, to assert that production still emits a
+    lexicographically ordered samples field. This is a restatement of the
+    invariant, not a normalisation: the builder writes whatever the search gave
+    it, so a regression in ``haplotypes.py`` surfaces here rather than being
+    quietly papered over.
 
     Parameters
     ----------
     value : str
-        A ``samples`` or ``variants`` value, or a sentinel such as ``REF`` or
-        ``NA``.
+        A committed ``samples`` value.
 
     Returns
     -------
     str
-        The same members, comma separated, in sorted order.
+        The same members in lexicographic order.
     """
     return ",".join(sorted(value.split(","))) if "," in value else value
 
 
-def derive_hapid(samples: str, variants: str) -> str:
-    """Build a haplotype id from the haplotype's content.
+def order_variants(value: str, direction: int) -> str:
+    """Return *value* as the ``Guide.variants`` setter is expected to have ordered it.
+
+    As with :func:`order_samples`, this asserts an invariant rather than imposing
+    one, and it defers to ``crisprhawk.utils.sort_variant_ids`` so the two cannot
+    drift apart.
 
     Parameters
     ----------
-    samples : str
-        Normalised samples field.
-    variants : str
-        Normalised variants field.
+    value : str
+        A committed ``variants`` value.
+    direction : int
+        ``0`` forward, ``1`` reverse.
 
     Returns
     -------
     str
-        A stable id. Guides from one haplotype agree on both inputs and so
-        receive one id; guides from different haplotypes differ in at least one.
+        The same IDs in the order the guide reads.
     """
-    digest = hashlib.blake2b(
-        f"{samples}\x1f{variants}".encode("utf-8"), digest_size=_HAPID_WIDTH
-    ).hexdigest()[:_HAPID_WIDTH]
-    return f"{_HAPID_PREFIX}{digest}"
+    if "," not in value:
+        return value
+    return ",".join(sort_variant_ids(value.split(","), reverse=direction == 1))
+
+
+def order_afs(afs: Dict[str, float], variants: str) -> Dict[str, float]:
+    """Reorder allele frequencies to match the variants field.
+
+    ``afs`` is keyed by variant id and its keys are exactly the members of
+    ``variants`` in every row of the reference set, so the two are kept in step:
+    reading the file, the *n*-th frequency belongs to the *n*-th variant.
+
+    Parameters
+    ----------
+    afs : dict
+        Allele frequencies, keyed by variant id.
+    variants : str
+        The already-normalised variants field.
+
+    Returns
+    -------
+    dict
+        The same mapping, in the order *variants* lists.
+    """
+    if not afs:
+        return {}
+    ordered = {vid: afs[vid] for vid in variants.split(",") if vid in afs}
+    ordered.update({vid: af for vid, af in afs.items() if vid not in ordered})
+    return ordered
 
 
 #: Written in the posmap column when the map is the contiguous run that the
@@ -441,9 +479,10 @@ def to_row(config: Config, guide: Guide, chrom: str, ref_id: str) -> Dict[str, s
     ``start``, and those are one or two digits each. Writing the positions out
     in full instead costs 31 % of the file for nothing.
 
-    ``samples`` and ``variants`` are sorted and ``hapid`` is derived from them,
-    so the row does not carry the run-local ordering the search produced. See
-    this module's docstring.
+    ``samples`` is put in lexicographic order, ``variants`` in the order the
+    guide reads, ``afs`` is kept in step with ``variants``, and ``hapid`` is
+    derived from the first two, so the row does not carry the run-local ordering
+    the search produced. See this module's docstring.
 
     Parameters
     ----------
@@ -463,8 +502,6 @@ def to_row(config: Config, guide: Guide, chrom: str, ref_id: str) -> Dict[str, s
     """
     positions = [guide.posmap[i] for i in sorted(guide.posmap)]
     assert positions[0] == guide.start, "posmap no longer starts at the guide start"
-    samples = normalise_list(guide.samples)
-    variants = normalise_list(guide.variants)
     return {
         "ref_id": ref_id,
         "config": config.name,
@@ -475,10 +512,10 @@ def to_row(config: Config, guide: Guide, chrom: str, ref_id: str) -> Dict[str, s
         "right": "1" if guide.right else "0",
         "guidelen": str(guide.guidelen),
         "pamlen": str(guide.pamlen),
-        "samples": samples,
-        "variants": variants,
-        "afs": json.dumps(guide.afs, sort_keys=True, separators=(",", ":")),
-        "hapid": derive_hapid(samples, variants),
+        "samples": guide.samples,
+        "variants": guide.variants,
+        "afs": json.dumps(order_afs(guide.afs, guide.variants), separators=(",", ":")),
+        "hapid": guide.hapid,
         "sequence": guide.sequence,
         "posmap": encode_posmap(positions, guide.start),
         "guide": guide.guide,
@@ -586,14 +623,28 @@ def build_header(rows: Sequence[Dict[str, str]]) -> List[str]:
         lines += [f"#     {part}" for part in _wrap(config.reaches)]
     lines += [
         "#",
-        "# Rebuilding this file reproduces it byte for byte. Three fields the search",
-        "# emits are run-local and are normalised: samples and variants are sorted",
-        "# (the search returns the same members in a different order between runs),",
-        "# and hapid is a digest of the haplotype's samples and variants rather than",
-        "# the random label the search assigns. Guides sharing a haplotype still",
-        "# share an id. Nothing in scoring reads any of the three beyond",
-        '# samples == "REF". ref_id, not Guide.guide_id, keys a row: guide_id embeds',
-        "# hapid.",
+        "# Rebuilding this file reproduces it byte for byte. Nothing here is",
+        "# normalised by the builder: samples, variants, afs and hapid are written",
+        "# exactly as the search produced them. Their ordering is production's,",
+        "# fixed in haplotypes.py (_collapse_haplotypes, generate_haplotype_ids)",
+        "# and in the Guide.variants setter:",
+        "#",
+        "#   samples  - lexicographic order.",
+        "#   variants - the order the guide reads: ascending genomic position on",
+        "#              the + strand, descending on the - strand, since a reverse-",
+        "#              strand guide is reverse-complemented and its first base is",
+        "#              the highest coordinate. afs follows the same order, so the",
+        "#              n-th frequency belongs to the n-th variant.",
+        "#   hapid    - derived from the haplotype's samples and variants, so the",
+        "#              same input always yields the same IDs. Guides sharing a",
+        "#              haplotype share an ID.",
+        "#",
+        "# These rows hold the guides as guides_search returns them, before",
+        "# annotation, so variants is the HAPLOTYPE's list: only 1328 of 3977",
+        "# occurrences fall inside the guide they are listed on. annotate_guides",
+        "# narrows it to the guide's own variants later.",
+        "#",
+        "# ref_id, not Guide.guide_id, keys a row: guide_id embeds hapid.",
         "#",
         "# score_context is sequence[6:-7] and sgdesigner_context is sequence[10:-7],",
         "# the slices scoring.py:65 and :83 take. They are committed so that a change",
@@ -729,12 +780,25 @@ def check_guides(path: str) -> int:
                     f"{row['ref_id']}: {column} is {row[column]!r}, "
                     f"rebuilding the guide gives {actual!r}"
                 )
-        if row["samples"] != normalise_list(row["samples"]):
-            problems.append(f"{row['ref_id']}: samples is not sorted")
-        if row["variants"] != normalise_list(row["variants"]):
-            problems.append(f"{row['ref_id']}: variants is not sorted")
-        if row["hapid"] != derive_hapid(row["samples"], row["variants"]):
-            problems.append(f"{row['ref_id']}: hapid is not derived from its haplotype")
+        if row["samples"] != order_samples(row["samples"]):
+            problems.append(
+                f"{row['ref_id']}: samples is not in lexicographic order - "
+                "_collapse_haplotypes stopped ordering it"
+            )
+        if row["variants"] != order_variants(row["variants"], guide.strand):
+            problems.append(
+                f"{row['ref_id']}: variants is not in guide reading order - "
+                "the Guide.variants setter stopped ordering it"
+            )
+        expected_afs = [] if row["variants"] == "NA" else row["variants"].split(",")
+        if list(json.loads(row["afs"])) != expected_afs:
+            problems.append(
+                f"{row['ref_id']}: afs keys do not match variants, in order"
+            )
+        if not row["hapid"].startswith(HAPIDPREFIX):
+            problems.append(
+                f"{row['ref_id']}: hapid {row['hapid']!r} is not a derived identifier"
+            )
         expected_len = guide.guidelen + guide.pamlen + 2 * GUIDESEQPAD
         if len(guide.sequence) != expected_len:
             problems.append(

@@ -9,7 +9,7 @@ and output of haplotype information for downstream analysis.
 from .crisprhawk_argparse import CrisprHawkSearchInputArgs
 from .crisprhawk_error import CrisprHawkHaplotypeError
 from .exception_handlers import exception_handler
-from .utils import print_verbosity, flatten_list, VERBOSITYLVL
+from .utils import print_verbosity, flatten_list, sort_variant_ids, VERBOSITYLVL
 from .region import Region, RegionList
 from .variant import VCF, VariantRecord, VTYPES
 from .coordinate import Coordinate
@@ -21,8 +21,7 @@ from typing import List, Dict, Tuple, Set
 from collections import defaultdict
 from time import time
 
-import random
-import string
+import hashlib
 import os
 
 HAPTABCNAMES = ["id", "haplotype", "variants", "samples"]
@@ -232,6 +231,13 @@ def ishomozygous(haplotypes: List[Haplotype]) -> bool:
     return len({h.sequence.sequence for h in haplotypes}) == 1
 
 
+#: Prefix every haplotype ID carries.
+HAPIDPREFIX = "hap_"
+
+#: Hex characters of the digest a haplotype ID is built from.
+HAPIDLEN = 8
+
+
 def _collapse_haplotypes(
     sequence: str, haplotypes: List[Haplotype], debug: bool
 ) -> Haplotype:
@@ -255,12 +261,23 @@ def _collapse_haplotypes(
         0,
         debug,
     )
-    samples = "REF" if sequence.isupper() else ",".join({h.samples for h in haplotypes})
+    # flatten the collapsed haplotypes' fields to their individual members before
+    # joining: joining the set of whole strings leaves the result ordered by set
+    # iteration, which differs between runs, and nests one haplotype's members
+    # inside another's. Samples are ordered lexicographically and variants by
+    # genomic position, so two runs on the same input agree.
+    samples = (
+        "REF"
+        if sequence.isupper()
+        else ",".join(sorted({s for h in haplotypes for s in h.samples.split(",")}))
+    )
     hap.samples = samples
     variants = (
         "NA"
         if sequence.isupper()
-        else ",".join(sorted({h.variants for h in haplotypes}))
+        else ",".join(
+            sort_variant_ids({v for h in haplotypes for v in h.variants.split(",")})
+        )
     )
     hap.variants = variants
     hap.set_afs(haplotypes[0].afs)
@@ -794,8 +811,10 @@ def generate_haplotype_ids(
     haplotypes: Dict[Region, List[Haplotype]],
 ) -> Dict[Region, List[Haplotype]]:
     """
-    Generates and assigns unique random IDs to each haplotype in all regions.
-    Returns the updated haplotypes dictionary with assigned IDs.
+    Generates and assigns a unique ID to each haplotype in all regions, derived
+    from the haplotype's own samples and variants so that the same input always
+    produces the same IDs. Returns the updated haplotypes dictionary with
+    assigned IDs.
 
     Args:
         haplotypes (Dict[Region, List[Haplotype]]): Dictionary mapping regions
@@ -804,14 +823,23 @@ def generate_haplotype_ids(
     Returns:
         Dict[Region, List[Haplotype]]: Updated dictionary with haplotype IDs assigned.
     """
-    chars = string.ascii_letters + string.digits  # generate random characters
-    for region, haps in haplotypes.items():
-        ids = set()
-        while len(ids) < len(haps):
-            ids.add("hap_" + "".join(random.choices(chars, k=8)))  # generate random ID
-        ids = list(ids)
-        for i, hap in enumerate(haps):
-            hap.id = ids[i]  # set haplotype ID
+    for haps in haplotypes.values():
+        seen: Dict[str, int] = {}
+        for hap in haps:
+            # derive the ID from the haplotype's own content, so that two runs on
+            # the same input produce the same reports. A random ID cannot be
+            # referenced across runs, and was additionally assigned in set
+            # iteration order, so neither the values nor their assignment were
+            # reproducible.
+            digest = hashlib.blake2b(
+                f"{hap.samples}\x1f{hap.variants}".encode(), digest_size=HAPIDLEN
+            ).hexdigest()[:HAPIDLEN]
+            # two haplotypes in one region may agree on samples and variants;
+            # disambiguate by their rank, which is stable for a given input
+            rank = seen.get(digest, 0)
+            seen[digest] = rank + 1
+            suffix = "" if rank == 0 else f"_{rank}"
+            hap.id = f"{HAPIDPREFIX}{digest}{suffix}"  # set haplotype ID
     return haplotypes
 
 

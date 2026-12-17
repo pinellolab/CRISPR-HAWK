@@ -16,6 +16,7 @@ from .region_constructor import PADDING
 from .region import Region
 from .utils import (
     print_verbosity,
+    sort_variant_ids,
     VERBOSITYLVL,
     GUIDESREPORTPREFIX,
     IUPACTABLE,
@@ -30,7 +31,6 @@ from time import time
 import pandas as pd
 
 import os
-
 
 # define columns of crisprhawk report
 REPORTCOLS = [
@@ -829,17 +829,59 @@ def _check_variant_ids(variant_ids_list: List[str]) -> str:
     """Checks and merges variant ID sets from a list of variant ID strings.
 
     Converts each string to a set of variant IDs, ensures uniqueness, and returns
-    a sorted, comma-separated string of IDs.
+    a comma-separated string of IDs ordered by genomic position.
+
+    Position order, rather than lexicographic, so that the column agrees with
+    Guide.variants. The strand is not available to a groupby aggregation, so the
+    reverse-strand flip is applied afterwards by
+    :func:`_order_report_variants`.
 
     Args:
         variant_ids_list (List[str]): A list of comma-separated variant ID strings.
 
     Returns:
-        str: A sorted, comma-separated string of unique variant IDs.
+        str: A comma-separated string of unique variant IDs, by position.
     """
     variant_sets = [parse_variant_ids(vid) for vid in variant_ids_list]
     unique_variant_ids_sets = {tuple(sorted(vs)) for vs in variant_sets}
-    return ",".join(sorted(unique_variant_ids_sets.pop()))
+    return ",".join(sort_variant_ids(unique_variant_ids_sets.pop()))
+
+
+def _order_report_variants(report: pd.DataFrame) -> pd.DataFrame:
+    """Orders each row's variant IDs the way its guide reads.
+
+    A guide on the reverse strand is reverse-complemented, so its first base is
+    the highest genomic coordinate and its variants read from the highest
+    position down. The groupby aggregation that merges variant IDs cannot see
+    the strand, so the flip is applied here, over the collapsed report.
+
+    Args:
+        report (pd.DataFrame): The collapsed report.
+
+    Returns:
+        pd.DataFrame: The same report, with variant_id in guide reading order.
+    """
+    column = REPORTCOLS[18]  # variant_id
+    if column not in report.columns or report.empty:
+        return report
+
+    def order(ids: str, reverse: bool) -> str:
+        """Order one cell, leaving a single ID or the NA sentinel alone."""
+        if "," not in ids:
+            return ids
+        return ",".join(sort_variant_ids(ids.split(","), reverse=reverse))
+
+    # the strand column holds the rendered orientation, not the STRAND integer.
+    # Both directions are ordered here rather than only the reverse one, so the
+    # function does not depend on an upstream sort having already run.
+    reverse = report[REPORTCOLS[6]] == "-"
+    report.loc[reverse, column] = report.loc[reverse, column].map(
+        lambda ids: order(ids, True)
+    )
+    report.loc[~reverse, column] = report.loc[~reverse, column].map(
+        lambda ids: order(ids, False)
+    )
+    return report
 
 
 def _collapse_haplotype_ids(hapids: pd.Series) -> str:
@@ -1001,11 +1043,12 @@ def _collapse_report_entries(
         group_cols.append(REPORTCOLS[22])
         if REPORTCOLS[22] in reportcols:
             group_cols.append(REPORTCOLS[23])
-    return report.groupby(group_cols, as_index=False).agg(
+    collapsed = report.groupby(group_cols, as_index=False).agg(
         _collapsed_fields(
             pam, annotations, gene_annotations, estimate_offtargets, reportcols
         )
     )
+    return _order_report_variants(collapsed)
 
 
 def report_guides(

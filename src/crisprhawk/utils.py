@@ -8,7 +8,7 @@ and static variables used across the CRISPR-HAWK software.
 
 from .exception_handlers import exception_handler
 
-from typing import Any, List, Tuple
+from typing import Any, Iterable, List, Tuple
 from itertools import permutations
 from colorama import Fore
 
@@ -18,7 +18,6 @@ import shutil
 import sys
 import io
 import os
-
 
 # ==============================================================================
 #
@@ -212,6 +211,61 @@ def round_score(score: float) -> float:
         float: The rounded score.
     """
     return round(score, 4)  # round score to 4 decimal places
+
+
+#: Position reported for an entry that is not a well-formed variant ID, such as
+#: the NA sentinel. Negative, so such entries sort ahead of every real position.
+NOPOSITION = -1
+
+
+def variant_position(variant_id: str) -> int:
+    """Read the genomic position out of a variant ID.
+
+    Variant IDs follow the IGVF notation ``{chrom}-{pos}-{ref}/{alt}``. The
+    position is taken as the second field from the right, not the second from
+    the left, so a contig whose own name contains a hyphen does not shift it.
+
+    Anything that is not a well-formed ID - the ``NA`` sentinel a guide without
+    variants carries, most of all - yields ``NOPOSITION`` rather than raising, so
+    that sorting a field is total whatever it holds.
+
+    Args:
+        variant_id (str): The variant ID.
+
+    Returns:
+        int: The genomic position, or NOPOSITION if the ID cannot be parsed.
+    """
+    fields = variant_id.split("-")
+    if len(fields) < 3:
+        return NOPOSITION
+    try:
+        return int(fields[-2])
+    except ValueError:
+        return NOPOSITION
+
+
+def sort_variant_ids(variant_ids: Iterable[str], reverse: bool = False) -> List[str]:
+    """Sort variant IDs by genomic position.
+
+    Ties - two variants called at one position - are broken by the full ID, so
+    the order is total and does not depend on the input order.
+
+    Args:
+        variant_ids (Iterable[str]): The variant IDs to sort.
+        reverse (bool): Sort by descending position. Use this for a guide on the
+            reverse strand, whose sequence is reverse-complemented so that its
+            first base is the highest coordinate.
+
+    Returns:
+        List[str]: The IDs, ordered by position.
+    """
+    return sorted(
+        variant_ids,
+        key=lambda vid: (
+            -variant_position(vid) if reverse else variant_position(vid),
+            vid,
+        ),
+    )
 
 
 def flatten_list(lst: List[List[Any]]) -> List[Any]:
