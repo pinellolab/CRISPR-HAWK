@@ -199,9 +199,7 @@ def same_cell(left: Union[float, str], right: Union[float, str]) -> bool:
     left_raised, right_raised = raised_name(left), raised_name(right)
     if left_raised is not None or right_raised is not None:
         return left_raised == right_raised
-    if left != left and right != right:  # both NaN
-        return True
-    return left == right
+    return True if left != left and right != right else left == right
 
 
 def _git(repo: str, *args: str) -> str:
