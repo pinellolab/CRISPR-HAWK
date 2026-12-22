@@ -35,6 +35,15 @@ import os
 import sys
 import traceback
 
+# Keep every loader on the CPU. A load probe has no use for a GPU, and
+# TensorFlow 2.14 otherwise claims the whole of every visible device just to
+# read six SavedModels. It also keeps this file consistent with the rest of the
+# pipeline: upstream's CRISPRon.sh and the reference capture in
+# tests/reference/crispron_predict.py both pin CUDA_VISIBLE_DEVICES to the empty
+# string, so the vectors frozen in #13 are CPU-produced and the conversions that
+# have to agree with them must be too. Set before any framework import.
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
+
 from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 #: Repository root, inferred from this file's location (``dev/convert/``).
