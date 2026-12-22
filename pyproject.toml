@@ -64,6 +64,16 @@ zip-safe = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
+# Defensive, and inert while the two lines above stand: discovery is rooted at
+# src/, dev/ sits outside it, and dev/convert/ has no __init__.py, so neither
+# find_packages nor this exclude has anything to do today. It guards the case
+# where someone widens `where` or switches to namespace-package discovery.
+#
+# Note also that setup.py's own find_packages("src") is what actually runs when
+# a distribution is built (see #15); the sdist and wheel are kept free of dev/
+# by MANIFEST.in, not by this. Whoever resolves #15 must carry this exclusion
+# across rather than assume it is already enforced here.
+exclude = ["dev*"]
 
 [tool.setuptools.package-data]
 "crisprhawk" = ["scripts/*"]
