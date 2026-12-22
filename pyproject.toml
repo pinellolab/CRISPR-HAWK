@@ -3,7 +3,26 @@
 # =============================================================================
 
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+# Setuptools 68.2. Three thresholds stack up, each verified by
+# building and installing at that version and at the one below it:
+#
+#   62.6.0  first to understand [tool.setuptools.dynamic]. 61.0.0 raises
+#           `ValueError: invalid pyproject.toml config: tool.setuptools.dynamic`.
+#   64.0.0  first with PEP 660 build_editable. 62.6.0 and 63.4.3 refuse
+#           `pip install -e .` outright now that there is no setup.py to fall
+#           back to, so deleting setup.py is what made this threshold bind.
+#   68.2.0  first whose *sdist* metadata declares the dependencies. At 68.1.2
+#           the wheel carries all 58 Requires-Dist and the sdist's PKG-INFO
+#           carries none.
+#
+# The declaration this replaced was `setuptools>=45`, which could not build the
+# project at all: every version it admitted below 62.6 fails outright.
+#
+# `wheel` is deliberately absent. setuptools' backend asks for it through
+# get_requires_for_build_wheel when it needs it, so listing it here is the same
+# kind of inert declaration this issue exists to remove; checked at 68.2.0 and
+# at the latest, for `python -m build`, `pip install .` and `pip install -e .`.
+requires = ["setuptools>=68.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
