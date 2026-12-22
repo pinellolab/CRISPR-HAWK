@@ -633,7 +633,7 @@
       "azimuth"
     ],
     "rows": 2780,
-    "captured": "2026-12-17T11:20:11+00:00",
+    "captured": "2026-12-17T17:08:09+00:00",
     "environment": "crisprhawk-dev",
     "score_environments": {
       "azimuth": "crisprhawk-dev"
@@ -647,10 +647,10 @@
       "scikit-learn": "1.1.1"
     },
     "inputs": {
-      "tests/data/reference/guides.tsv": "d4661f7b6126717251605e95830b4491a6002db7ba92d17dc0f7a07f54ac9315",
+      "tests/data/reference/guides.tsv": "71e0c2d7b9ab2ad4a2a3a3955147aedec9abd887e82566b07dfe3faa5bb7b7e9",
       "tests/data/reference/models.sha256": "8e5f2384fc2a2be95899716419783685f5edcb98b049251b3e08633c949270ee"
     },
-    "commit": "bb654128b4e339e1c04961f9e54104a87674e98e",
+    "commit": "3fbb2a422b2e074cd198f8edbf61d2445d729283",
     "dirty": true,
     "extra": {
       "model": "V3_model_nopos.pickle",

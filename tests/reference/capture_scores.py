@@ -2,7 +2,7 @@
 
 Issue #13, action 13.5. Run once, by hand, in ``crisprhawk-dev``::
 
-    conda run -n crisprhawk-dev python tests/reference/capture_scores.py
+    conda run -n crisprhawk-dev python -m tests.reference.capture_scores
 
 CRISPRon and sgDesigner are captured separately (actions 13.7 and 13.8): both
 shell out to another environment, both are slow, and a failure in either should

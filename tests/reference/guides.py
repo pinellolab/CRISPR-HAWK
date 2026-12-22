@@ -2,9 +2,23 @@
 
 Issue #13, action 13.3. The set is produced by driving CRISPR-HAWK's own search
 path - ``construct_regions`` -> ``reconstruct_haplotypes`` -> ``encode_pam`` ->
-``encode_haplotypes`` -> ``guides_search`` - and stopping just before annotation
-and scoring. The guides are therefore the same objects production hands to the
-scorers, not reconstructions of them.
+``encode_haplotypes`` -> ``guides_search`` -> ``annotate_guides`` - and stopping
+exactly where ``scoring_guides`` would be called. The guides are therefore the
+same objects production hands to the scorers, not reconstructions of them.
+
+Annotation is part of the path, not an optional extra
+-----------------------------------------------------
+``annotate_guides`` (``crisprhawk.py:130``) runs *before* ``scoring_guides``
+(``:131``) and calls ``reverse_guides`` (``annotation.py:47``), which reverse-
+complements every guide on the reverse strand. A set built from ``guides_search``
+alone holds minus-strand guides in reference orientation - for the BCL11A guide
+at chr2:60495261 that is ``GTGATAAAAGCAACTGTTAG``/``CCT`` where the scorers are
+handed ``CTAACAGTTGCTTTTATCAC``/``AGG`` - so roughly half of every Cas9 vector
+would be captured on the wrong strand. Azimuth, RS3 and PLM-CRISPR accept any
+sequence of the right length and would score it silently; only CRISPRon, which
+re-scans the submitted 30-mer for its PAM, refuses outright. Annotation also
+narrows ``Guide.variants`` from the haplotype's variants to the guide's own, and
+sets allele frequencies and GC content.
 
 Why not synthesise the guides
 -----------------------------
@@ -14,17 +28,15 @@ Both depend on ``GUIDESEQPAD = 10`` and on the guide carrying its flanks. A set
 built from bare 30-mers could not detect a change to either slice, and could not
 reproduce the haplotype grouping that CFD-on and Elevation-on depend on.
 
-Why the search is run four times
---------------------------------
-One configuration cannot reach every branch. The four below are all real
+Why the search is run six times
+-------------------------------
+One configuration cannot reach every branch. The six below are all real
 searches over the same locus and the same variant panel, so the whole set stays
 reproducible and citable; see ``tests/REFERENCE.md`` for what they still miss.
 
 Reproducibility
 ---------------
-Re-running the builder reproduces ``guides.tsv`` byte for byte. Three things the
-search emits are run-local and are normalised on the way in, because a reference
-input that cannot be rebuilt is not much of a reference:
+Re-running the builder reproduces ``guides.tsv`` byte for byte.
 
 This module normalises nothing. Three fields used to vary between runs -
 ``samples``, ``variants`` and ``hapid`` - and the first attempt at this action
@@ -41,17 +53,23 @@ differed. They are now ordered where they are built:
     Same site, same defect. It now flattens and sorts by genomic position. The
     ``Guide.variants`` setter then orders by the guide's own reading direction -
     ascending position on ``+``, descending on ``-`` - which also covers the
-    rewrite ``annotate_guides`` performs once the haplotype's variants have been
-    narrowed to the guide's own.
+    rewrite ``annotate_guides`` performs when it narrows the haplotype's variants
+    to the guide's own. Because the set is captured *after* annotation, every id
+    in ``variants`` lies inside the guide, so "position of appearance in the
+    guide" is literal for all of them.
 ``hapid``
     ``generate_haplotype_ids`` drew eight random characters and assigned them in
     set iteration order. It now derives the ID from the haplotype's samples and
     variants, so guides sharing a haplotype still share an ID and the same input
     always yields the same IDs.
 
-``afs`` is written in the order ``variants`` lists, so the *n*-th frequency
-belongs to the *n*-th variant. ``check_guides`` restates all of these as
-assertions, so a regression in ``haplotypes.py`` or ``guide.py`` fails here.
+``afs`` leads with the variants ``variants`` lists, in that order, so the *n*-th
+frequency belongs to the *n*-th variant. It is not truncated to them:
+``_annotate_variants`` narrows ``Guide.variants`` to the guide's own variants but
+leaves ``Guide.afs`` holding the whole haplotype's, so rows on a haplotype whose
+other variants fall in the flanking context carry extra trailing entries.
+``check_guides`` restates all of these as assertions, so a regression in
+``haplotypes.py`` or ``guide.py`` fails here.
 
 Usage
 -----
@@ -70,6 +88,7 @@ import sys
 import tempfile
 from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
+from crisprhawk.annotation import annotate_guides
 from crisprhawk.crisprhawk import encode_haplotypes, encode_pam, guides_search
 from crisprhawk.crisprhawk_argparse import CrisprHawkSearchInputArgs
 from crisprhawk.guide import GUIDESEQPAD, Guide
@@ -270,9 +289,11 @@ def build_args(
 def search_guides(config: Config, args: CrisprHawkSearchInputArgs) -> List[Guide]:
     """Run the production search path and return the guides it yields.
 
-    This is ``crisprhawk_search`` (``crisprhawk.py:118``) with annotation,
-    scoring, off-target search and reporting removed - the point at which
-    ``scoring_guides`` would be called.
+    This is ``crisprhawk_search`` (``crisprhawk.py:118``) with scoring, off-target
+    search and reporting removed, stopping where ``scoring_guides`` would be
+    called. Annotation is *not* removed: it reverse-complements the minus-strand
+    guides and narrows each guide's variants, so the scorers never see an
+    unannotated guide.
 
     Parameters
     ----------
@@ -291,6 +312,7 @@ def search_guides(config: Config, args: CrisprHawkSearchInputArgs) -> List[Guide
     pam = encode_pam(args.pam, args.right, args.verbosity, args.debug)
     bits = encode_haplotypes(haplotypes, args)
     by_region = guides_search(pam, haplotypes, bits, variants_present, phased, args)
+    by_region = annotate_guides(by_region, args)
     return [guide for region in by_region for guide in by_region[region]]
 
 
@@ -408,9 +430,11 @@ def order_variants(value: str, direction: int) -> str:
 def order_afs(afs: Dict[str, float], variants: str) -> Dict[str, float]:
     """Reorder allele frequencies to match the variants field.
 
-    ``afs`` is keyed by variant id and its keys are exactly the members of
-    ``variants`` in every row of the reference set, so the two are kept in step:
-    reading the file, the *n*-th frequency belongs to the *n*-th variant.
+    ``afs`` is keyed by variant id. Annotation narrows ``Guide.variants`` to the
+    guide's own variants but leaves ``afs`` holding the haplotype's, so the
+    mapping is written leading with the ids ``variants`` lists, in that order,
+    followed by any the guide does not span. Reading the file, the *n*-th
+    frequency therefore belongs to the *n*-th variant.
 
     Parameters
     ----------
@@ -490,10 +514,10 @@ def to_row(config: Config, guide: Guide, chrom: str, ref_id: str) -> Dict[str, s
     ``start``, and those are one or two digits each. Writing the positions out
     in full instead costs 31 % of the file for nothing.
 
-    ``samples`` is put in lexicographic order, ``variants`` in the order the
-    guide reads, ``afs`` is kept in step with ``variants``, and ``hapid`` is
-    derived from the first two, so the row does not carry the run-local ordering
-    the search produced. See this module's docstring.
+    ``samples``, ``variants`` and ``hapid`` are written exactly as the search
+    produced them: ``haplotypes.py`` and the ``Guide.variants`` setter already
+    order them, so no row carries a run-local ordering. Only ``afs`` is rewritten
+    here, to lead with the ids ``variants`` lists. See this module's docstring.
 
     Parameters
     ----------
@@ -644,16 +668,18 @@ def build_header(rows: Sequence[Dict[str, str]]) -> List[str]:
         "#   variants - the order the guide reads: ascending genomic position on",
         "#              the + strand, descending on the - strand, since a reverse-",
         "#              strand guide is reverse-complemented and its first base is",
-        "#              the highest coordinate. afs follows the same order, so the",
-        "#              n-th frequency belongs to the n-th variant.",
+        "#              the highest coordinate. afs leads with the same ids in the",
+        "#              same order, so the n-th frequency belongs to the n-th",
+        "#              variant.",
         "#   hapid    - derived from the haplotype's samples and variants, so the",
         "#              same input always yields the same IDs. Guides sharing a",
         "#              haplotype share an ID.",
         "#",
-        "# These rows hold the guides as guides_search returns them, before",
-        "# annotation, so variants is the HAPLOTYPE's list: only 1328 of 3977",
-        "# occurrences fall inside the guide they are listed on. annotate_guides",
-        "# narrows it to the guide's own variants later.",
+        "# These rows hold the guides as annotate_guides returns them, the objects",
+        "# scoring_guides is handed: minus-strand guides are reverse-complemented",
+        "# and variants is the guide's OWN list, not the haplotype's. afs is not",
+        "# narrowed with it, so a row can carry trailing frequencies for variants",
+        "# that fall in the flanking context.",
         "#",
         "# ref_id, not Guide.guide_id, keys a row: guide_id embeds hapid.",
         "#",
@@ -802,9 +828,15 @@ def check_guides(path: str) -> int:
                 "the Guide.variants setter stopped ordering it"
             )
         expected_afs = [] if row["variants"] == "NA" else row["variants"].split(",")
-        if list(json.loads(row["afs"])) != expected_afs:
+        afs_keys = list(json.loads(row["afs"]))
+        if afs_keys[: len(expected_afs)] != expected_afs:
             problems.append(
-                f"{row['ref_id']}: afs keys do not match variants, in order"
+                f"{row['ref_id']}: afs does not lead with the guide's own "
+                "variants, in variants order"
+            )
+        elif not set(expected_afs).issubset(afs_keys):
+            problems.append(
+                f"{row['ref_id']}: afs has no frequency for every guide variant"
             )
         if not row["hapid"].startswith(HAPIDPREFIX):
             problems.append(
