@@ -1,0 +1,212 @@
+# CRISPR-HAWK reference vectors - model fingerprints (issue #13, action 13.2)
+#
+# captured    : 2026-12-17 (UTC)
+# host        : Linux-7.0.0-44-generic-x86_64-with-glibc2.17
+# python      : 3.8.20
+# repo commit : 79501a7f54ae93ad05bfe8cc4db8886a4d5cd10d (dirty)
+# artefacts   : 50, of which 45 are read on the on-target inference path
+#
+# Model artefacts only: the data a scorer loads. Source code is left to
+# git, which pins it already. sgdesigner/RNAfold is the one exception, a
+# committed x86-64 ELF whose behaviour no diff can show.
+#
+# ${CONDA_PREFIX} is the site-packages directory of crisprhawk-dev. Those
+# entries ship inside the rs3 package and are in neither the repository
+# nor the Zenodo model catalogue.
+#
+# Verify:
+#   conda run -n crisprhawk-dev python tests/reference/fingerprint_models.py --check
+#   sha256sum -c --ignore-missing tests/data/reference/models.sha256
+#
+# These digests record what the reference score vectors were captured
+# against. A capture that disagrees with them is not comparable to them.
+# See tests/REFERENCE.md.
+#
+# ===== azimuth ============================================
+#
+#   V3_model_nopos.pickle: read, 123,360 bytes
+#     sklearn GradientBoostingRegressor, 627 features, 100 estimators;
+#     predict() selects it whenever aa_cut and percent_peptide are None, which
+#     is how scoring.py always calls it
+55ee430478eeea350a1b600105813a969397554d054d5bd49c9f0a7f45158c09  src/crisprhawk/scores/azimuth/saved_models/V3_model_nopos.pickle
+#   V3_model_full.pickle: PRESENT BUT NOT READ, 123,243 bytes
+#     the gene-position variant; unreachable without aa_cut/percent_peptide
+4a26d0a42e213a6a53e693618f0fb2c5a894b56e66825a2ecca3671a598b83ed  src/crisprhawk/scores/azimuth/saved_models/V3_model_full.pickle
+#
+# ===== rs3 ================================================
+#
+#   RuleSet3.pkl: read, 17,538,067 bytes
+#     lightgbm LGBMRegressor, 2279 trees, 632 features; ships inside the rs3
+#     package, so it is in neither the repository nor the Zenodo catalogue
+88e75f7cb7d17ecc636c71e279b31d4fc2314d85cee59a8d7d2d0301373b0b1e  ${CONDA_PREFIX}/rs3/RuleSet3.pkl
+#   target_model.pkl: PRESENT BUT NOT READ, 1,547,425 bytes
+#     target-site model, unused by predict_seq
+99a5b3b313f387798be139a3c5fcb0ea736e09aa92a5a3091d9a7224c4ef4b25  ${CONDA_PREFIX}/rs3/target_model.pkl
+#   target_lite_model.pkl: PRESENT BUT NOT READ, 1,618,214 bytes
+#     lite target-site model, unused by predict_seq
+4eb43794abe5032e883435237076cf54eef33e5fe60a107e43b01d71adac5374  ${CONDA_PREFIX}/rs3/target_lite_model.pkl
+#
+# ===== cfdon ==============================================
+#
+#   mismatch_score.pkl: read, 6,965 bytes
+#     RNA:DNA mismatch penalties, 20 positions x 12 pairs = 240 keys;
+#     CRISPRme2's copy is the same 240 plus 152 bulge keys, so the two differ
+#     by what CRISPRme2 added, not by their shared values (#18)
+c58e9c1a85f01e423c35fd02aa5a27a23ab27e95c2e98abdcfc71cf4b2667f4b  src/crisprhawk/scores/cfdscore/models/mismatch_score.pkl
+#   pam_scores.pkl: read, 344 bytes
+#     16 two-base PAM penalties, keyed by pam[-2:]; byte-identical to the
+#     table CRISPRme2 ships (sha256 ae486444... in its cfd_provenance.json),
+#     so #18 converts it rather than re-deriving it
+ae486444a9135e3acc1f1b9a3973f1069e84efe7a1738a87d10d523bfb46b37e  src/crisprhawk/scores/cfdscore/models/pam_scores.pkl
+#
+# ===== deepcpf1 ===========================================
+#
+#   Seq_deepCpf1_weights.h5: read, 428,168 bytes
+#     Keras HDF5 weights, transposed into the PyTorch SeqDeepCpf1 at load
+120d8e1cf92c9d00703c1f87cb8b1ad1e17dce7535cab674c0fa45e38d1ffbe3  src/crisprhawk/scores/deepCpf1/weights/Seq_deepCpf1_weights.h5
+#
+# ===== elevationon ========================================
+#
+#   base_model.pkl: read, 104,339 bytes
+#     per-mutation base model; Predict.get_base_model()
+630f34fb117b7c6a601c93a0757e06ac3567f70ecf89530c7e8af905a206969e  src/crisprhawk/scores/elevation/models/base_model.pkl
+#   guideseq_data.pkl: read, 60,084,977 bytes
+#     GUIDE-seq training frame; Predict.get_guideseq_data()
+8feac1d4499674a3263c2ae5fd98a73f4e3474a555c72451926e54fe1d07408b  src/crisprhawk/scores/elevation/models/guideseq_data.pkl
+#   gspred.pkl: read, 49,481,876 bytes
+#     cached GUIDE-seq base-model predictions; Predict.get_preds_guideseq()
+cb74a8841a5e687a4e4908468b4eceb9e5c9222a4f3b5e6a77a84b2521a93af4  src/crisprhawk/scores/elevation/models/gspred.pkl
+#   cd33.pkl: read, 771,175 bytes
+#     CD33 training data; Predict.get_cd33()
+a936c2e85e50dd9d18f1d99828db73d9c90d4017e8b28a2bf259ed11d227a695  src/crisprhawk/scores/elevation/models/cd33.pkl
+#   calibration_models.pkl: read, 740 bytes
+#     the final calibration applied to linear-raw-stacker
+838b0a1c1c25bfc2bd1a56bf21bff44bef919b9318f41de3b18612cd7047ca22  src/crisprhawk/scores/elevation/models/calibration_models.pkl
+#   aggregation_model.pkl: PRESENT BUT NOT READ, 89,521 bytes
+#     guide-level aggregation; Predict(init_models=True) never loads it
+b133e6d2a8180ab44cfa3ecfb406a0fecbb1fa26f71efb828fb6b845e28df718  src/crisprhawk/scores/elevation/models/aggregation_model.pkl
+#   hmg_data.pkl: PRESENT BUT NOT READ, 3,553,855 bytes
+#     Hsu/HMG evaluation data, used only by the upstream prediction tests
+a7c88f828b1400b42d2b3c7e75fc0e24ed09ce6536ca87d75dc0f2006c206a2f  src/crisprhawk/scores/elevation/models/hmg_data.pkl
+#
+# ===== plmcrispr ==========================================
+#
+#   100.pt: read, 82,649,113 bytes
+#     the network itself, saved with torch.save(net) and loaded with
+#     weights_only=False - the arbitrary-code-execution path #23 removes
+db1d0885f95c6c7451c818111a4944c3bf3df50462da3a5668a2296812323c23  src/crisprhawk/scores/plm_crispr/models/100.pt
+#   SpCas9.esm.pt: read, 7,004,971 bytes
+#     ESM protein embedding, read for cas_system 3 (SpCas9)
+5d7cb30f9a41f1bd926c588f7fb8b54cb87c59d3aaaacb22ed6b5e09047bd567  src/crisprhawk/scores/plm_crispr/models/SpCas9.esm.pt
+#   xCas9.esm.pt: read, 7,004,971 bytes
+#     ESM protein embedding, read for cas_system 4 (xCas9)
+0ce16438b82ec231fc673ce5799e756b89195c0c99c18a8615c735230317f4a5  src/crisprhawk/scores/plm_crispr/models/xCas9.esm.pt
+#
+# ===== crispron ===========================================
+#
+#   energy_dics.pkl: read, 72,955 bytes
+#     RNA/DNA nearest-neighbour energy tables for CRISPRspec; the one CRISPRon
+#     artefact that is not a TensorFlow graph
+3dee6122299fb060099341717b4088b2727a642ba727e93cbd08176d6ab0f2aa  src/crisprhawk/scores/crispron/data/model/energy_dics.pkl
+#   saved_model.pb: read, 316,757 bytes
+#     ensemble member 1 of 6, evaluated by DeepCRISPRon_eval.py
+2373b9d65244ea2cb7cf14f56a30c70e4e9a730c8422d801804892650a8cc7e4  src/crisprhawk/scores/crispron/data/deep_models/best/1.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 1 of 6, evaluated by DeepCRISPRon_eval.py
+d97f5d735bceca8fe7d95de880bcfe8acbae0803f321983d29c5129ed346cf5d  src/crisprhawk/scores/crispron/data/deep_models/best/1.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 1 of 6, evaluated by DeepCRISPRon_eval.py
+671601c395a0b84ef5a6d725dbc158ca0de5e3098910a169db19985b317636da  src/crisprhawk/scores/crispron/data/deep_models/best/1.model.best/variables/variables.data-00000-of-00001
+#   saved_model.pb: read, 316,757 bytes
+#     ensemble member 2 of 6, evaluated by DeepCRISPRon_eval.py
+915914bd5548fc0491b2956caf2c97cf86b50a2238fc8c55a779d618a4f3795d  src/crisprhawk/scores/crispron/data/deep_models/best/2.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 2 of 6, evaluated by DeepCRISPRon_eval.py
+34b4af9c24be7cb21cbbccfb604febd8143e23857077145cda2b8621005a5b2c  src/crisprhawk/scores/crispron/data/deep_models/best/2.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 2 of 6, evaluated by DeepCRISPRon_eval.py
+bb25b456ebdc517b6578997444970cdaf25f68c415e9fb3306221d2c70795157  src/crisprhawk/scores/crispron/data/deep_models/best/2.model.best/variables/variables.data-00000-of-00001
+#   saved_model.pb: read, 316,757 bytes
+#     ensemble member 3 of 6, evaluated by DeepCRISPRon_eval.py
+790e2320c2bd70d5b16f62162d9cd829933d5df0c148f2ecb17d04cf40fc7dc8  src/crisprhawk/scores/crispron/data/deep_models/best/3.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 3 of 6, evaluated by DeepCRISPRon_eval.py
+a10304f29ecf01788e84ef6599a22a1aa0a6185bbbdb746cc4988b956255928f  src/crisprhawk/scores/crispron/data/deep_models/best/3.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 3 of 6, evaluated by DeepCRISPRon_eval.py
+47470ccd85acd8e13ef57b9738fbd235333563801258bce503341133193b9a74  src/crisprhawk/scores/crispron/data/deep_models/best/3.model.best/variables/variables.data-00000-of-00001
+#   saved_model.pb: read, 316,739 bytes
+#     ensemble member 4 of 6, evaluated by DeepCRISPRon_eval.py
+d6b1122a2b85fe5d39ce9551ae67f3c05fa0dfe78ccae049e1161ccac8f5bf87  src/crisprhawk/scores/crispron/data/deep_models/best/4.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 4 of 6, evaluated by DeepCRISPRon_eval.py
+e6c3003a18c1726b91330d12334b26f2dbda52556dd8221b74e32bb4dba8c078  src/crisprhawk/scores/crispron/data/deep_models/best/4.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 4 of 6, evaluated by DeepCRISPRon_eval.py
+965de3b4dc02fdf8d273554380c51d06afa73778c7374e3e130f1d4db65177d6  src/crisprhawk/scores/crispron/data/deep_models/best/4.model.best/variables/variables.data-00000-of-00001
+#   saved_model.pb: read, 316,757 bytes
+#     ensemble member 5 of 6, evaluated by DeepCRISPRon_eval.py
+117b6252818da073b9460cf39d006b6bbc7576e20d113fab984b47c2990c1adf  src/crisprhawk/scores/crispron/data/deep_models/best/5.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 5 of 6, evaluated by DeepCRISPRon_eval.py
+69a06b12c19a8d6dcf52a16cc4f94f1289444f797a3df5340650a25dee66c8bb  src/crisprhawk/scores/crispron/data/deep_models/best/5.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 5 of 6, evaluated by DeepCRISPRon_eval.py
+a12d252da41a3f64513c545a578ca2a39265c0a2d1cbebb615f0678db63f4379  src/crisprhawk/scores/crispron/data/deep_models/best/5.model.best/variables/variables.data-00000-of-00001
+#   saved_model.pb: read, 316,757 bytes
+#     ensemble member 6 of 6, evaluated by DeepCRISPRon_eval.py
+6631240c11d448c5b63f413328a65188cbca97078803ca4ad48bcb4bd6e72c8f  src/crisprhawk/scores/crispron/data/deep_models/best/6.model.best/saved_model.pb
+#   variables.index: read, 3,558 bytes
+#     ensemble member 6 of 6, evaluated by DeepCRISPRon_eval.py
+be9a79f235e616aad542b456d15e438a2d50087ba156e17438008da22c9aa7ea  src/crisprhawk/scores/crispron/data/deep_models/best/6.model.best/variables/variables.index
+#   variables.data-00000-of-00001: read, 2,878,105 bytes
+#     ensemble member 6 of 6, evaluated by DeepCRISPRon_eval.py
+20f0caa8420e522a6f50234d4847640791268429e8aa721ade259ddd223f0184  src/crisprhawk/scores/crispron/data/deep_models/best/6.model.best/variables/variables.data-00000-of-00001
+#
+# ===== sgdesigner =========================================
+#
+#   train_range.joblib: read, 5,180 bytes
+#     feature min/max used to scale the 25 features before the SVMs
+965a7b259d67fc9615ec814105b271ca26e60ba41d4bc4ccdd883b5cca8624aa  src/crisprhawk/scores/sgdesigner/models/train_range.joblib
+#   SVM_model0.joblib: read, 1,951,346 bytes
+#     first-layer SVM 0 of 5; pickled against scikit-learn < 0.22 and no
+#     longer loadable outside sgdesigner-crisprhawk
+87871a4b6a8d44090c17ccb67297207bc944bb6dfb5af44951584e1beda5b2f2  src/crisprhawk/scores/sgdesigner/models/SVM_model0.joblib
+#   SVM_model1.joblib: read, 1,903,846 bytes
+#     first-layer SVM 1 of 5; pickled against scikit-learn < 0.22 and no
+#     longer loadable outside sgdesigner-crisprhawk
+cd66c130929ebd9baa9951721e3e9d992842da8b7ba46190be489ffb80c0e4a9  src/crisprhawk/scores/sgdesigner/models/SVM_model1.joblib
+#   SVM_model2.joblib: read, 1,883,846 bytes
+#     first-layer SVM 2 of 5; pickled against scikit-learn < 0.22 and no
+#     longer loadable outside sgdesigner-crisprhawk
+ee77d89e6f24d0a4895bf4dd5171def53ca0bb5e55d5ee667480b2782018ea18  src/crisprhawk/scores/sgdesigner/models/SVM_model2.joblib
+#   SVM_model3.joblib: read, 1,911,346 bytes
+#     first-layer SVM 3 of 5; pickled against scikit-learn < 0.22 and no
+#     longer loadable outside sgdesigner-crisprhawk
+18017973f4f89ba9627e898d580e6e4595f16f20a5221888ff1e03872c62f743  src/crisprhawk/scores/sgdesigner/models/SVM_model3.joblib
+#   SVM_model4.joblib: read, 1,896,346 bytes
+#     first-layer SVM 4 of 5; pickled against scikit-learn < 0.22 and no
+#     longer loadable outside sgdesigner-crisprhawk
+1a4734f5cb0e5f5c8747c726d12a369ee429ec756b4b2ddc35a9fa82ccf4f00a  src/crisprhawk/scores/sgdesigner/models/SVM_model4.joblib
+#   XGBoost_model0.joblib: read, 302,693 bytes
+#     first-layer booster 0 of 5, xgboost 0.80
+47b3496cb4f7784d1cbf6fd87324501d90491fde5eaf2170404d9590f2db7e83  src/crisprhawk/scores/sgdesigner/models/XGBoost_model0.joblib
+#   XGBoost_model1.joblib: read, 301,325 bytes
+#     first-layer booster 1 of 5, xgboost 0.80
+0342842f13ff8a45eae8178de838d0d0345f12e73c6c38771dc706586ba36559  src/crisprhawk/scores/sgdesigner/models/XGBoost_model1.joblib
+#   XGBoost_model2.joblib: read, 295,781 bytes
+#     first-layer booster 2 of 5, xgboost 0.80
+0dfa26ffda5b280ac3fcefc4ecb9ec3b926bc3ae4f5acce58a94d46d37a43597  src/crisprhawk/scores/sgdesigner/models/XGBoost_model2.joblib
+#   XGBoost_model3.joblib: read, 299,237 bytes
+#     first-layer booster 3 of 5, xgboost 0.80
+6374ee5d09036ab09fe64b8cb7034270f9903dfbbf3737f8d82524b727327166  src/crisprhawk/scores/sgdesigner/models/XGBoost_model3.joblib
+#   XGBoost_model4.joblib: read, 295,205 bytes
+#     first-layer booster 4 of 5, xgboost 0.80
+2cae8997577eca771e139f7d190daa2658b1187d88d4ec6b7fbf0dc2901c7b5d  src/crisprhawk/scores/sgdesigner/models/XGBoost_model4.joblib
+#   second_logistic_model.joblib: read, 836 bytes
+#     second-layer logistic stacker over the ten first-layer outputs
+a9d3294f501efea7b1b5070131f79f7eac03aed1f618c285a889e95f5af31cd8  src/crisprhawk/scores/sgdesigner/models/second_logistic_model.joblib
+#   RNAfold: read, 710,082 bytes
+#     committed x86-64 ELF, invoked as ./RNAfold by format_features_25.pm; the
+#     reason sgDesigner cannot run on Apple Silicon
+4e640f6721383ac4c84e7c10831e4e9a59cbf4dcda847a2e1893028fc600cdc6  src/crisprhawk/scores/sgdesigner/RNAfold

@@ -9,7 +9,7 @@ CRISPR analysis workflows.
 
 from .exception_handlers import exception_handler
 from .crisprhawk_error import CrisprHawkGuideError
-from .utils import round_score, RC
+from .utils import round_score, sort_variant_ids, RC, STRAND
 
 from typing import Dict, Union, List
 
@@ -111,7 +111,7 @@ class Guide:
         self._compute_pamguide_sequences()  # compute pam and guide sequences
         self._direction = direction  # guide direction
         self._samples = samples  # samples carrying guide variants
-        self._variants = variants  # variants overlapping guide
+        self._variants = self._order_variants(variants)  # in reading order
         self._afs = afs  # allele frequencies of variants overlapping guide
         self._posmap = posmap  # position map
         self._hapid = hapid  # haplotype ID
@@ -195,6 +195,31 @@ class Guide:
         else:  # guide on the left side of pam
             self._pamseq = sequence[-self._pamlen :]
             self._guideseq = sequence[: -self._pamlen]
+
+    def _order_variants(self, variants: str) -> str:
+        """Orders variant IDs the way this guide reads them.
+
+        A guide on the reverse strand is reverse-complemented, so its first base
+        is the highest genomic coordinate and its variants read from the highest
+        position down. On the forward strand they read upwards.
+
+        Called from both the constructor and the variants setter, so that the
+        rewrite annotation performs - once the haplotype's variants have been
+        narrowed to the guide's own - is ordered the same way.
+
+        Args:
+            variants: Comma-separated variant IDs, a single ID, or a sentinel
+                such as 'NA'.
+
+        Returns:
+            str: The same value, with its IDs in guide reading order.
+        """
+        assert hasattr(self, "_direction")  # direction decides the order
+        if "," not in variants:  # a single ID, a sentinel, or empty
+            return variants
+        return ",".join(
+            sort_variant_ids(variants.split(","), reverse=self._direction == STRAND[1])
+        )
 
     def _compute_guide_id(self) -> None:
         """Generates and sets a unique identifier for the Guide object.
@@ -283,7 +308,14 @@ class Guide:
         """Sets the variants property for the Guide object.
 
         This method updates the guide's variants information, validating that the
-        input is a non-empty string.
+        input is a non-empty string, and orders the variant IDs the way the guide
+        reads: by ascending genomic position on the forward strand and by
+        descending position on the reverse strand, where the sequence is
+        reverse-complemented and the first base is the highest coordinate.
+
+        Ordering here rather than at each call site means every assignment is
+        covered: construction, and the rewrite that annotation performs once the
+        haplotype's variants have been narrowed to the guide's own.
 
         Args:
             value: A string representing the variants overlapping the guide.
@@ -298,7 +330,7 @@ class Guide:
                 os.EX_DATAERR,
                 True,
             )
-        self._variants = value  # set variants
+        self._variants = self._order_variants(value)
 
     @property
     def afs(self) -> Dict[str, float]:
