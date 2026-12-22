@@ -88,6 +88,10 @@ METADATA_NAMES = ("METADATA", "PKG-INFO")
 #: Lines of unified diff shown for a changed text member before truncating.
 MAX_DIFF_LINES = 40
 
+#: Pseudo-field :func:`parse_metadata` files the long description under, so that
+#: a changed README is one difference rather than hundreds.
+BODY_FIELD = "<body>"
+
 #: A member is treated as text if its first block decodes as UTF-8 and holds no
 #: NUL. Only affects how a difference is *displayed*, never whether one is
 #: found.
@@ -222,8 +226,8 @@ def parse_metadata(data: bytes) -> List[Tuple[str, str]]:
     """Parse an RFC 822 metadata file into ordered field/value pairs.
 
     The body after the first blank line is the long description; it is returned
-    under the pseudo-field ``<body>`` so that a changed README is reported as one
-    difference rather than hundreds.
+    under the pseudo-field :data:`BODY_FIELD` so that a changed README is reported
+    as one difference rather than hundreds.
 
     Parameters
     ----------
@@ -251,7 +255,7 @@ def parse_metadata(data: bytes) -> List[Tuple[str, str]]:
         current = name.strip()
         fields.append((current, value.strip()))
     if separator and body.strip():
-        fields.append(("<body>", body))
+        fields.append((BODY_FIELD, body))
     return fields
 
 
@@ -282,6 +286,30 @@ def compare_metadata(
     differences = []
     before = parse_metadata(left)
     after = parse_metadata(right)
+
+    # The long description is one enormous singleton field, so the multiset
+    # comparison below would report it as a removal plus an addition whose
+    # truncated previews are identical -- the reader learns only that README.md
+    # changed, not how. Pair it up and diff it instead.
+    bodies = tuple(
+        [value for name, value in side if name == BODY_FIELD]
+        for side in (before, after)
+    )
+    if all(bodies):
+        before = [pair for pair in before if pair[0] != BODY_FIELD]
+        after = [pair for pair in after if pair[0] != BODY_FIELD]
+        if bodies[0] != bodies[1]:
+            differences.append(
+                Difference(
+                    "{}:changed:{}#{}".format(archive, member, BODY_FIELD),
+                    describe_change(
+                        "{}#{}".format(member, BODY_FIELD),
+                        bodies[0][0].encode("utf-8"),
+                        bodies[1][0].encode("utf-8"),
+                    ),
+                )
+            )
+
     for action, missing_from, pairs in (
         ("removed", after, before),
         ("added", before, after),
