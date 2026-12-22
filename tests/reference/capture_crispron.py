@@ -30,7 +30,7 @@ What a row holds
 
 Why two score columns
 ---------------------
-``DeepCRISPRon_eval.py:133`` writes its result with ``'%.2f' % sv``. CRISPR-HAWK
+``DeepCRISPRon_eval.py:132`` writes its result with ``'%.2f' % sv``. CRISPR-HAWK
 parses that text, so the number production stores has two decimals and the other
 fourteen digits are gone before ``compute_crispron_score`` returns. Committing
 only that would give the v0.4.0 port a target it could miss by 0.005 and still
@@ -722,7 +722,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "offsets 25-26. Production applies no such gate and aborts the "
             "whole search on an ineligible guide; see the module docstring.",
             "crispron is what production reads, rounded to 2 dp by "
-            "DeepCRISPRon_eval.py:133. crispron_raw is the same prediction "
+            "DeepCRISPRon_eval.py:132. crispron_raw is the same prediction "
             "before that rounding, re-run over the same six SavedModels, one "
             "sequence per batch so no cell depends on its neighbours.",
             "The provenance's environment, python, platform and packages are "

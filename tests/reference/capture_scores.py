@@ -13,7 +13,7 @@ Where the values are read from
 The score functions in ``crisprhawk.scores``, not the ``*_score`` wrappers in
 ``scoring.py``. Every wrapper assigns through a ``Guide`` setter, and every
 setter ends ``str(round_score(value))`` - ``round(value, 4)``
-(``utils.py:203``). Reading a score off a ``Guide`` would therefore throw away
+(``utils.py:213``). Reading a score off a ``Guide`` would therefore throw away
 everything below 5e-5 and hand back a string.
 
 What each file holds

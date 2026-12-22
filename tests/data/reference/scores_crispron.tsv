@@ -5,7 +5,7 @@
 # exception the scorer raised for that guide.
 #
 # The Cas9 guides CRISPRon can score: 30 nt context, no N, GG at offsets 25-26. Production applies no such gate and aborts the whole search on an ineligible guide; see the module docstring.
-# crispron is what production reads, rounded to 2 dp by DeepCRISPRon_eval.py:133. crispron_raw is the same prediction before that rounding, re-run over the same six SavedModels, one sequence per batch so no cell depends on its neighbours.
+# crispron is what production reads, rounded to 2 dp by DeepCRISPRon_eval.py:132. crispron_raw is the same prediction before that rounding, re-run over the same six SavedModels, one sequence per batch so no cell depends on its neighbours.
 # The provenance's environment, python, platform and packages are the orchestrating interpreter in crisprhawk-dev. Every column here was computed in crispron-crisprhawk; its interpreter, packages and RNAfold are under extra.crispron_environment.
 #
 # --- provenance ---
@@ -20,7 +20,7 @@
 #     "CRISPRoff_score"
 #   ],
 #   "rows": 1362,
-#   "captured": "2026-12-17T17:34:13+00:00",
+#   "captured": "2026-12-22T11:31:12+00:00",
 #   "environment": "crisprhawk-dev",
 #   "score_environments": {
 #     "crispron": "crispron-crisprhawk",
@@ -41,7 +41,7 @@
 #     "tests/data/reference/guides.tsv": "71e0c2d7b9ab2ad4a2a3a3955147aedec9abd887e82566b07dfe3faa5bb7b7e9",
 #     "tests/data/reference/models.sha256": "8e5f2384fc2a2be95899716419783685f5edcb98b049251b3e08633c949270ee"
 #   },
-#   "commit": "3fbb2a422b2e074cd198f8edbf61d2445d729283",
+#   "commit": "7c403df9b195bdcd65f4173d9eb618dd32e61246",
 #   "dirty": true,
 #   "extra": {
 #     "crispron_environment": {

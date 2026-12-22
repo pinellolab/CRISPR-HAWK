@@ -39,7 +39,7 @@ CAS9_SCORES = "tests/data/reference/scores_cas9.tsv"
 CPF1_SCORES = "tests/data/reference/scores_cpf1.tsv"
 
 #: Decimals ``Guide``'s score setters keep: every one of them ends
-#: ``str(round_score(value))``, which is ``round(value, 4)`` (``utils.py:203``).
+#: ``str(round_score(value))``, which is ``round(value, 4)`` (``utils.py:213``).
 #: So a wrapper can only ever be checked to this many places, which is why the
 #: captures read ``crisprhawk.scores.*`` directly instead.
 SETTER_DECIMALS = 4

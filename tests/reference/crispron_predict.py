@@ -6,7 +6,7 @@ by ``conda run -n crispron-crisprhawk``; it is **not** importable from
 
 Why this exists
 ---------------
-``DeepCRISPRon_eval.py:133`` writes its result with ``'%.2f' % sv``, so the only
+``DeepCRISPRon_eval.py:132`` writes its result with ``'%.2f' % sv``, so the only
 CRISPRon value production ever sees is rounded to two decimals. Two decimals is a
 weak parity target: a port of the ensemble could be wrong by 0.005 and still
 agree with every committed cell. This helper re-runs the same six SavedModels
