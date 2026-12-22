@@ -249,7 +249,7 @@ pip install .  # regular installation
 pip install -e .  # development-mode installation
 ```
 
-The `.` tells `pip` to install the current directory as a package, including all dependencies specified in `setup.py` or `pyproject.toml`.
+The `.` tells `pip` to install the current directory as a package, including all dependencies declared in `pyproject.toml`.
 
 **Quick Test**
 

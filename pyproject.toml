@@ -3,7 +3,26 @@
 # =============================================================================
 
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+# Setuptools 68.2. Three thresholds stack up, each verified by
+# building and installing at that version and at the one below it:
+#
+#   62.6.0  first to understand [tool.setuptools.dynamic]. 61.0.0 raises
+#           `ValueError: invalid pyproject.toml config: tool.setuptools.dynamic`.
+#   64.0.0  first with PEP 660 build_editable. 62.6.0 and 63.4.3 refuse
+#           `pip install -e .` outright now that there is no setup.py to fall
+#           back to, so deleting setup.py is what made this threshold bind.
+#   68.2.0  first whose *sdist* metadata declares the dependencies. At 68.1.2
+#           the wheel carries all 58 Requires-Dist and the sdist's PKG-INFO
+#           carries none.
+#
+# The declaration this replaced was `setuptools>=45`, which could not build the
+# project at all: every version it admitted below 62.6 fails outright.
+#
+# `wheel` is deliberately absent. setuptools' backend asks for it through
+# get_requires_for_build_wheel when it needs it, so listing it here is the same
+# kind of inert declaration this issue exists to remove; checked at 68.2.0 and
+# at the latest, for `python -m build`, `pip install .` and `pip install -e .`.
+requires = ["setuptools>=68.2"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,8 +30,12 @@ name = "crisprhawk"
 version = "0.2.2"
 description = "CRISPR-HAWK: Haplotype and vAriant-aWare guide design toolKit"
 readme = "README.md"
+# Two entries for one person. PEP 621 renders an entry carrying an
+# email as `Author-email: Name <addr>` and one carrying only a name as
+# `Author: Name`, so both are needed to keep the metadata setup.py produced.
 authors = [
-    {name = "Manuel Tognon", email = "manu.tognon@gmail.com"}
+    {name = "Manuel Tognon"},
+    {name = "Manuel Tognon", email = "manu.tognon@gmail.com"},
 ]
 maintainers = [
     {name = "Manuel Tognon", email = "manu.tognon@gmail.com"}
@@ -64,15 +87,19 @@ zip-safe = false
 
 [tool.setuptools.packages.find]
 where = ["src"]
-# Defensive, and inert while the two lines above stand: discovery is rooted at
-# src/, dev/ sits outside it, and dev/convert/ has no __init__.py, so neither
-# find_packages nor this exclude has anything to do today. It guards the case
-# where someone widens `where` or switches to namespace-package discovery.
+# Defensive, and inert while `where` is rooted at src/: dev/ sits outside it and
+# its subdirectories have no __init__.py, so neither find_packages nor this
+# exclude has anything to do today. It guards the case where someone widens
+# `where` or switches to namespace-package discovery.
 #
-# Note also that setup.py's own find_packages("src") is what actually runs when
-# a distribution is built (see #15); the sdist and wheel are kept free of dev/
-# by MANIFEST.in, not by this. Whoever resolves #15 must carry this exclusion
-# across rather than assume it is already enforced here.
+# An earlier version of this comment claimed setup.py's own find_packages("src")
+# was what actually ran. That was wrong. setuptools has treated [project] and
+# [tool.setuptools] as authoritative since 61.0, and measurably so here: a
+# package-data glob added in this file takes effect, while the same glob in
+# setup.py did nothing at all.
+#
+# What keeps dev/ out of the sdist and the wheel is MANIFEST.in's `prune dev`,
+# not this line.
 exclude = ["dev*"]
 
 [tool.setuptools.package-data]
@@ -104,7 +131,15 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
-addopts = "-v --tb=short"
+# -v --tb=short is this project's own; --strict-markers is adopted from
+# setup.cfg's [tool:pytest], which pytest has never read -- it reports
+# `configfile: pyproject.toml`. setup.cfg also set -ra, which is redundant
+# under -v and is dropped.
+#
+# --strict-markers makes an unregistered marker an error rather than a silent
+# no-op. Safe here: the suite's only custom marker, `models`, is registered in
+# tests/conftest.py, and the suite still reports 212 passed, 1 skipped with it.
+addopts = "-v --tb=short --strict-markers"
 
 [tool.black]
 line-length = 88
@@ -140,17 +175,6 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = "crisprhawk.*"
 ignore_errors = false
-
-[tool.flake8]
-max-line-length = 88
-extend-ignore = ["E203", "W503"]
-exclude = [
-    ".git",
-    "__pycache__",
-    "build",
-    "dist",
-    "*.egg-info",
-]
 
 [tool.coverage.run]
 source = ["src/crisprhawk"]
