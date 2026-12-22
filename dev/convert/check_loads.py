@@ -15,18 +15,19 @@ third-party at module level, and nothing from ``crisprhawk`` outside the one
 loader that needs it. Its syntax is Python 3.7 compatible, because ``sk020``
 is Python 3.7.12.
 
-Examples:
-    List what an environment is expected to open, without loading anything::
+Examples
+--------
+List what an environment is expected to open, without loading anything::
 
-        python dev/convert/check_loads.py --environment sk11 --list
+    python dev/convert/check_loads.py --environment sk11 --list
 
-    Load all of it::
+Load all of it::
 
-        python dev/convert/check_loads.py --environment sk11
+    python dev/convert/check_loads.py --environment sk11
 
-    Load one group::
+Load one group::
 
-        python dev/convert/check_loads.py --environment sk11 --group plm_crispr
+    python dev/convert/check_loads.py --environment sk11 --group plm_crispr
 """
 
 import argparse
@@ -34,6 +35,8 @@ import importlib
 import os
 import sys
 import traceback
+
+from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 # Keep every loader on the CPU. A load probe has no use for a GPU, and
 # TensorFlow 2.14 otherwise claims the whole of every visible device just to
@@ -43,8 +46,6 @@ import traceback
 # string, so the vectors frozen in #13 are CPU-produced and the conversions that
 # have to agree with them must be too. Set before any framework import.
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
-
-from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 #: Repository root, inferred from this file's location (``dev/convert/``).
 DEFAULT_REPO = os.path.abspath(
@@ -64,11 +65,15 @@ CONTAINER_MEMBERS = 4
 def _repo(relpath: str) -> Tuple[str, str]:
     """Build a locator for a path inside the repository.
 
-    Args:
-        relpath (str): Path relative to the repository root.
+    Parameters
+    ----------
+    relpath : str
+        Path relative to the repository root.
 
-    Returns:
-        Tuple[str, str]: A ``("repo", relpath)`` locator.
+    Returns
+    -------
+    tuple of (str, str)
+        A ``("repo", relpath)`` locator.
     """
     return ("repo", relpath)
 
@@ -76,11 +81,15 @@ def _repo(relpath: str) -> Tuple[str, str]:
 def _scores(relpath: str) -> Tuple[str, str]:
     """Build a locator for a path inside the scores package.
 
-    Args:
-        relpath (str): Path relative to ``src/crisprhawk/scores``.
+    Parameters
+    ----------
+    relpath : str
+        Path relative to ``src/crisprhawk/scores``.
 
-    Returns:
-        Tuple[str, str]: A ``("repo", relpath)`` locator.
+    Returns
+    -------
+    tuple of (str, str)
+        A ``("repo", relpath)`` locator.
     """
     return _repo(os.path.join(SCORES_ROOT, relpath))
 
@@ -88,12 +97,16 @@ def _scores(relpath: str) -> Tuple[str, str]:
 def _installed(spec: str) -> Tuple[str, str]:
     """Build a locator for a path inside an installed package.
 
-    Args:
-        spec (str): ``<module>/<path>``, resolved against the module's
-            directory at load time.
+    Parameters
+    ----------
+    spec : str
+        ``<module>/<path>``, resolved against the module's directory at load
+        time.
 
-    Returns:
-        Tuple[str, str]: An ``("installed", spec)`` locator.
+    Returns
+    -------
+    tuple of (str, str)
+        An ``("installed", spec)`` locator.
     """
     return ("installed", spec)
 
@@ -193,11 +206,15 @@ def qualname(obj: Any) -> str:
     and ``sklearn.svm._classes.SVC`` are the same class under two import paths,
     and only the first can unpickle sgDesigner's models.
 
-    Args:
-        obj (Any): Any object.
+    Parameters
+    ----------
+    obj : object
+        Any object.
 
-    Returns:
-        str: ``<module>.<class>``.
+    Returns
+    -------
+    str
+        ``<module>.<class>``.
     """
     cls = type(obj)
     return "{}.{}".format(getattr(cls, "__module__", "?"), cls.__name__)
@@ -209,12 +226,17 @@ def describe(obj: Any, depth: int = 1) -> str:
     Containers are opened one level, because several of these artifacts are
     tuples or dicts whose interesting part is a member.
 
-    Args:
-        obj (Any): The object to summarise.
-        depth (int): Container levels still to open.
+    Parameters
+    ----------
+    obj : object
+        The object to summarise.
+    depth : int
+        Container levels still to open.
 
-    Returns:
-        str: A one-line description.
+    Returns
+    -------
+    str
+        A one-line description.
     """
     if depth > 0 and isinstance(obj, (tuple, list)):
         shown = [describe(member, depth - 1) for member in obj[:CONTAINER_MEMBERS]]
@@ -236,11 +258,15 @@ def describe(obj: Any, depth: int = 1) -> str:
 def load_pickle(path: str) -> str:
     """Load a pickle and describe what it contains.
 
-    Args:
-        path (str): Path to the pickle.
+    Parameters
+    ----------
+    path : str
+        Path to the pickle.
 
-    Returns:
-        str: Description of the loaded object.
+    Returns
+    -------
+    str
+        Description of the loaded object.
     """
     import pickle
 
@@ -251,11 +277,15 @@ def load_pickle(path: str) -> str:
 def load_joblib(path: str) -> str:
     """Load a joblib dump and describe what it contains.
 
-    Args:
-        path (str): Path to the dump.
+    Parameters
+    ----------
+    path : str
+        Path to the dump.
 
-    Returns:
-        str: Description of the loaded object.
+    Returns
+    -------
+    str
+        Description of the loaded object.
     """
     import joblib
 
@@ -265,11 +295,15 @@ def load_joblib(path: str) -> str:
 def load_h5(path: str) -> str:
     """Open an HDF5 weights file and describe its top-level keys.
 
-    Args:
-        path (str): Path to the ``.h5`` file.
+    Parameters
+    ----------
+    path : str
+        Path to the ``.h5`` file.
 
-    Returns:
-        str: Description of the opened file.
+    Returns
+    -------
+    str
+        Description of the opened file.
     """
     import h5py
 
@@ -283,11 +317,15 @@ def load_h5(path: str) -> str:
 def load_torch(path: str) -> str:
     """Load a plain torch checkpoint and describe what it contains.
 
-    Args:
-        path (str): Path to the ``.pt`` file.
+    Parameters
+    ----------
+    path : str
+        Path to the ``.pt`` file.
 
-    Returns:
-        str: Description of the loaded object.
+    Returns
+    -------
+    str
+        Description of the loaded object.
     """
     import torch
 
@@ -303,15 +341,21 @@ def load_plm_checkpoint(path: str) -> str:
     therefore what this probe calls: the question is whether the environment can
     do what the port will do, not whether it can load bytes.
 
-    Args:
-        path (str): Path to ``100.pt``. Only checked for existence; the shipped
-            loader resolves the path itself.
+    Parameters
+    ----------
+    path : str
+        Path to ``100.pt``. Only checked for existence; the shipped loader
+        resolves the path itself.
 
-    Returns:
-        str: Description of the loaded module.
+    Returns
+    -------
+    str
+        Description of the loaded module.
 
-    Raises:
-        IOError: If ``path`` does not exist.
+    Raises
+    ------
+    IOError
+        If ``path`` does not exist.
     """
     if not os.path.isfile(path):
         raise IOError("missing checkpoint: {}".format(path))
@@ -327,11 +371,15 @@ def load_plm_checkpoint(path: str) -> str:
 def load_savedmodel(path: str) -> str:
     """Load a TensorFlow SavedModel directory and describe the graph.
 
-    Args:
-        path (str): Path to the SavedModel directory.
+    Parameters
+    ----------
+    path : str
+        Path to the SavedModel directory.
 
-    Returns:
-        str: Description of the loaded model.
+    Returns
+    -------
+    str
+        Description of the loaded model.
     """
     from tensorflow.keras import models
 
@@ -344,29 +392,37 @@ def load_savedmodel(path: str) -> str:
 
 
 #: Loader for each artifact kind, by the name used in :data:`INVENTORY`.
-LOADERS = {
+LOADERS: Dict[str, Callable[[str], str]] = {
     "pickle": load_pickle,
     "joblib": load_joblib,
     "h5": load_h5,
     "torch": load_torch,
     "plm_checkpoint": load_plm_checkpoint,
     "savedmodel": load_savedmodel,
-}  # type: Dict[str, Callable[[str], str]]
+}
 
 
 def resolve(locator: Tuple[str, str], repo: str) -> str:
     """Turn a locator into an absolute filesystem path.
 
-    Args:
-        locator (Tuple[str, str]): A ``("repo", relpath)`` or
-            ``("installed", "<module>/<path>")`` locator.
-        repo (str): Repository root.
+    Parameters
+    ----------
+    locator : tuple of (str, str)
+        A ``("repo", relpath)`` or ``("installed", "<module>/<path>")``
+        locator.
+    repo : str
+        Repository root.
 
-    Returns:
-        str: Absolute path.
+    Returns
+    -------
+    str
+        Absolute path.
 
-    Raises:
-        ValueError: If the locator kind is unknown.
+    Raises
+    ------
+    ValueError
+        If the locator kind is unknown, or if an installed module is a
+        namespace package and so has no directory.
     """
     kind, spec = locator
     if kind == "repo":
@@ -374,15 +430,23 @@ def resolve(locator: Tuple[str, str], repo: str) -> str:
     if kind == "installed":
         module_name, _, relpath = spec.partition("/")
         module = importlib.import_module(module_name)
-        return os.path.join(os.path.dirname(os.path.abspath(module.__file__)), relpath)
+        origin = getattr(module, "__file__", None)
+        if origin is None:
+            raise ValueError(
+                "{} is a namespace package and has no directory to resolve "
+                "{!r} against".format(module_name, relpath)
+            )
+        return os.path.join(os.path.dirname(os.path.abspath(origin)), relpath)
     raise ValueError("unknown locator kind: {}".format(kind))
 
 
 def report_witnesses(environment: str) -> None:
     """Print the versions that identify an environment.
 
-    Args:
-        environment (str): Environment name.
+    Parameters
+    ----------
+    environment : str
+        Environment name.
     """
     print("python     {}".format(sys.version.split()[0]))
     for name in WITNESSES[environment]:
@@ -399,15 +463,20 @@ def probe(
 ) -> List[Tuple[str, str, str]]:
     """Load every artifact and collect one outcome per artifact.
 
-    Args:
-        artifacts (Sequence): ``(group, locator, loader)`` triples.
-        repo (str): Repository root.
+    Parameters
+    ----------
+    artifacts : sequence
+        ``(group, locator, loader)`` triples.
+    repo : str
+        Repository root.
 
-    Returns:
-        List[Tuple[str, str, str]]: ``(status, label, detail)`` per artifact,
-            where status is ``"ok"`` or ``"FAIL"``.
+    Returns
+    -------
+    list of tuple of (str, str, str)
+        ``(status, label, detail)`` per artifact, where status is ``"ok"`` or
+        ``"FAIL"``.
     """
-    outcomes = []  # type: List[Tuple[str, str, str]]
+    outcomes: List[Tuple[str, str, str]] = []
     for group, locator, loader in artifacts:
         label = "{}/{}".format(group, os.path.basename(locator[1]))
         try:
@@ -429,11 +498,15 @@ def probe(
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     """Parse the command line.
 
-    Args:
-        argv (Sequence[str]): Arguments, excluding the program name.
+    Parameters
+    ----------
+    argv : sequence of str
+        Arguments, excluding the program name.
 
-    Returns:
-        argparse.Namespace: Parsed arguments.
+    Returns
+    -------
+    argparse.Namespace
+        Parsed arguments.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -464,11 +537,15 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
 def main(argv: Sequence[str]) -> int:
     """Run the probe.
 
-    Args:
-        argv (Sequence[str]): Arguments, excluding the program name.
+    Parameters
+    ----------
+    argv : sequence of str
+        Arguments, excluding the program name.
 
-    Returns:
-        int: 0 if every artifact loaded, 1 otherwise.
+    Returns
+    -------
+    int
+        0 if every artifact loaded, 1 otherwise.
     """
     args = parse_args(argv)
     artifacts = INVENTORY[args.environment]
