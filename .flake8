@@ -1,0 +1,14 @@
+# flake8 configuration.
+#
+# extend-ignore is what makes flake8 agree with black:
+#   E203  whitespace before ':'  — black puts it there in slices
+#   W503  line break before binary operator — black prefers it there
+[flake8]
+max-line-length = 88
+extend-ignore = E203, W503
+exclude =
+    .git,
+    __pycache__,
+    build,
+    dist,
+    *.egg-info
