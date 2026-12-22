@@ -92,8 +92,8 @@ SCORE_PACKAGES: Dict[str, Tuple[str, ...]] = {
 #: Environment each column is computed in. CRISPRon and sgDesigner are reached by
 #: `conda run` from crisprhawk-dev, so their package versions cannot be read in
 #: the capturing interpreter and are recorded from their own environment. The
-#: CRISPRon entries cover its intermediate columns too, since they come out of the
-#: same pipeline run.
+#: CRISPRon and sgDesigner entries cover their intermediate columns too, since
+#: those come out of the same pipeline run.
 SCORE_ENVIRONMENTS: Dict[str, str] = {
     "azimuth": "crisprhawk-dev",
     "rs3": "crisprhawk-dev",
@@ -109,6 +109,10 @@ SCORE_ENVIRONMENTS: Dict[str, str] = {
     "spacer_self_fold": "crispron-crisprhawk",
     "CRISPRoff_score": "crispron-crisprhawk",
     "sgdesigner": "sgdesigner-crisprhawk",
+    "sgdesigner_probability": "sgdesigner-crisprhawk",
+    "sgdesigner_svm": "sgdesigner-crisprhawk",
+    "sgdesigner_xgboost": "sgdesigner-crisprhawk",
+    "sgdesigner_label": "sgdesigner-crisprhawk",
 }
 
 
