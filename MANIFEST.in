@@ -14,6 +14,34 @@ recursive-include src/crisprhawk/scores/crispron/bin *
 recursive-include src/crisprhawk/scores/deepCpf1 *.zip
 recursive-include src/crisprhawk/scores/elevation *.zip
 recursive-include src/crisprhawk/scores/sgdesigner *
+
+# The blanket include above is what carries RNAfold, sgDesigner.pl and
+# format_features_25.pm, none of which `recursive-include src *.py` would match.
+# It is also unconditional, so it sweeps in whatever else happens to sit in that
+# directory on the machine doing the build. Being listed in .gitignore does not
+# keep a file out of a distribution; only MANIFEST.in does. Two things need
+# naming:
+#   rna.ps    is written by sgDesigner's RNAfold call at run time
+#   models/*  are fetched, not committed
+# Without these two lines a wheel built after one local run carries 11 MB of
+# models and a scratch PostScript file that a wheel built from a clean checkout
+# does not.
+recursive-exclude src/crisprhawk/scores/sgdesigner *.ps
+recursive-exclude src/crisprhawk/scores/sgdesigner/models *
+
+# Same class of leak, different include: elevation/CRISPR/ is fetched data
+# (.gitignore:173 — CD33 off-target tables, a guideseq HDF5, spreadsheets), and
+# the one .py inside it is matched by `recursive-include src *.py` near the top
+# of this file. Excluding the directory covers that file and any other added to
+# it later.
+recursive-exclude src/crisprhawk/scores/elevation/CRISPR *
+
+# Developer-only conversion environments and helpers (issue #14). Nothing under
+# src/ or tests/ imports them, and none of it is needed to run or install
+# CRISPR-HAWK.
+prune dev
+recursive-exclude dev *
+
 recursive-exclude * __pycache__
 recursive-exclude * *.py[co]
 global-exclude *.pyc
